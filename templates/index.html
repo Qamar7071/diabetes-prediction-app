@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Diabetes Risk Screening</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <div class="frame">
+    <!-- Header -->
+    <header class="head">
+      <div class="head-left">
+        <p class="eyebrow">Clinical screening tool</p>
+        <h1>Diabetes Risk<br /><span class="accent">Assessment</span></h1>
+        <p class="sub">Enter eight routine measurements. The model returns an estimated
+          probability of diabetes, trained on the Pima Indians Diabetes dataset.</p>
+      </div>
+      <div class="model-badge" id="modelBadge">
+        <span class="badge-dot"></span>
+        <div>
+          <p class="badge-name" id="badgeModel">Loading model…</p>
+          <p class="badge-meta" id="badgeAcc">&nbsp;</p>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main -->
+    <main class="grid">
+      <!-- Input form -->
+      <section class="panel form-panel">
+        <div id="formGroups"><!-- fields injected by script.js --></div>
+
+        <div class="actions">
+          <button type="button" class="btn btn-primary" id="assessBtn">Assess risk</button>
+          <button type="button" class="btn btn-ghost" id="sampleBtn">Load sample</button>
+          <button type="button" class="btn btn-ghost" id="resetBtn">Reset</button>
+        </div>
+        <p class="form-error" id="formError"></p>
+      </section>
+
+      <!-- Result readout -->
+      <aside class="panel result-panel" id="resultPanel">
+        <p class="readout-eyebrow">Estimated probability</p>
+
+        <div class="gauge-wrap">
+          <svg class="gauge" viewBox="0 0 300 180" aria-hidden="true">
+            <path class="gauge-track" d="M 30 150 A 120 120 0 0 1 270 150" />
+            <path class="gauge-value" id="gaugeValue" d="M 30 150 A 120 120 0 0 1 270 150" />
+            <g class="gauge-needle" id="gaugeNeedle">
+              <line x1="150" y1="150" x2="150" y2="52" />
+              <circle cx="150" cy="150" r="8" />
+            </g>
+          </svg>
+          <div class="gauge-center">
+            <p class="gauge-pct" id="gaugePct">—</p>
+            <p class="gauge-unit">percent</p>
+          </div>
+        </div>
+
+        <div class="verdict" id="verdict">
+          <p class="verdict-label" id="verdictLabel">Awaiting input</p>
+          <p class="verdict-risk" id="verdictRisk">Fill the fields and run an assessment.</p>
+        </div>
+
+        <p class="disclaimer">Screening estimate only — not a medical diagnosis.
+          Consult a qualified clinician for evaluation.</p>
+      </aside>
+    </main>
+
+    <footer class="foot">
+      <span>Random Forest &middot; Logistic Regression &middot; Gradient Boosting</span>
+      <span id="footModel">768 training records</span>
+    </footer>
+  </div>
+
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

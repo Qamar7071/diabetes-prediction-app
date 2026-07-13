@@ -1,0 +1,58 @@
+{
+  "best_model": "Random Forest",
+  "features": [
+    "Pregnancies",
+    "Glucose",
+    "BloodPressure",
+    "SkinThickness",
+    "Insulin",
+    "BMI",
+    "DiabetesPedigreeFunction",
+    "Age"
+  ],
+  "feature_medians": {
+    "Pregnancies": 3.0,
+    "Glucose": 117.0,
+    "BloodPressure": 72.0,
+    "SkinThickness": 29.0,
+    "Insulin": 125.0,
+    "BMI": 32.3,
+    "DiabetesPedigreeFunction": 0.3725,
+    "Age": 29.0
+  },
+  "cleaning_medians": {
+    "Glucose": 117.0,
+    "BloodPressure": 72.0,
+    "SkinThickness": 29.0,
+    "Insulin": 125.0,
+    "BMI": 32.3
+  },
+  "metrics": {
+    "Logistic Regression": {
+      "accuracy": 70.78,
+      "cv_mean": 78.18,
+      "cv_std": 1.25
+    },
+    "Random Forest": {
+      "accuracy": 77.92,
+      "cv_mean": 76.88,
+      "cv_std": 3.37
+    },
+    "Gradient Boosting": {
+      "accuracy": 75.97,
+      "cv_mean": 76.22,
+      "cv_std": 3.13
+    }
+  },
+  "feature_importances": {
+    "Pregnancies": 0.08079503688100872,
+    "Glucose": 0.2740860156935853,
+    "BloodPressure": 0.08351848527125677,
+    "SkinThickness": 0.07046847698123766,
+    "Insulin": 0.09122368833417287,
+    "BMI": 0.16190324135170842,
+    "DiabetesPedigreeFunction": 0.1250204526671325,
+    "Age": 0.11298460281989785
+  },
+  "n_samples": 768
+}
