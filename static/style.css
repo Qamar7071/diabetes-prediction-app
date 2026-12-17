@@ -316,10 +316,10 @@ body {
 }
 .gauge-needle circle { fill: var(--ink); }
 
+/* Readout sits below the needle's pivot so the needle never crosses it. */
 .gauge-center {
-  position: absolute;
-  left: 0; right: 0;
-  bottom: 6px;
+  margin-top: 4px;
+  text-align: center;
 }
 .gauge-pct {
   font-family: "IBM Plex Mono", monospace;
