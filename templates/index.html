@@ -6,76 +6,113 @@
   <title>Diabetes Risk Screening</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
 </head>
 <body>
-  <div class="frame">
-    <!-- Header -->
-    <header class="head">
-      <div class="head-left">
+  <!-- Hero band -->
+  <header class="hero">
+    <div class="wrap">
+      <nav class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 2.5c-3.6 4.6-6.5 8.3-6.5 11.6a6.5 6.5 0 0 0 13 0C18.5 10.8 15.6 7.1 12 2.5z"/></svg>
+          </span>
+          <span>GlucoScreen</span>
+        </div>
+        <div class="model-badge" id="modelBadge">
+          <span class="badge-dot"></span>
+          <span id="badgeModel">Loading model…</span>
+          <span class="badge-acc" id="badgeAcc"></span>
+        </div>
+      </nav>
+
+      <div class="hero-copy">
         <p class="eyebrow">Clinical screening tool</p>
-        <h1>Diabetes Risk<br /><span class="accent">Assessment</span></h1>
-        <p class="sub">Enter eight routine measurements. The model returns an estimated
-          probability of diabetes, trained on the Pima Indians Diabetes dataset.</p>
+        <h1>Diabetes risk, <em>in seconds.</em></h1>
+        <p class="sub">Enter eight routine measurements. The estimate updates as you type,
+          using a model trained on <span id="heroSamples">768</span> records from the
+          Pima Indians Diabetes dataset.</p>
       </div>
-      <div class="model-badge" id="modelBadge">
-        <span class="badge-dot"></span>
-        <div>
-          <p class="badge-name" id="badgeModel">Loading model…</p>
-          <p class="badge-meta" id="badgeAcc">&nbsp;</p>
+    </div>
+  </header>
+
+  <main class="wrap grid">
+    <!-- Input form -->
+    <section class="card form-card" aria-labelledby="formTitle">
+      <div class="card-head">
+        <h2 id="formTitle">Patient measurements</h2>
+        <div class="presets" role="group" aria-label="Example patients">
+          <button type="button" class="chip-btn" data-preset="healthy">Healthy example</button>
+          <button type="button" class="chip-btn" data-preset="risk">High-risk example</button>
+          <button type="button" class="chip-btn ghost" id="resetBtn">Reset</button>
         </div>
       </div>
-    </header>
 
-    <!-- Main -->
-    <main class="grid">
-      <!-- Input form -->
-      <section class="panel form-panel">
-        <div id="formGroups"><!-- fields injected by script.js --></div>
+      <div id="formGroups"><!-- fields injected by script.js --></div>
+      <p class="form-error" id="formError" role="alert"></p>
+    </section>
 
-        <div class="actions">
-          <button type="button" class="btn btn-primary" id="assessBtn">Assess risk</button>
-          <button type="button" class="btn btn-ghost" id="sampleBtn">Load sample</button>
-          <button type="button" class="btn btn-ghost" id="resetBtn">Reset</button>
-        </div>
-        <p class="form-error" id="formError"></p>
-      </section>
-
-      <!-- Result readout -->
-      <aside class="panel result-panel" id="resultPanel">
-        <p class="readout-eyebrow">Estimated probability</p>
+    <!-- Result column -->
+    <aside class="side">
+      <section class="card result-card" id="resultCard" aria-live="polite">
+        <p class="label-sm">Estimated probability</p>
 
         <div class="gauge-wrap">
-          <svg class="gauge" viewBox="0 0 300 180" aria-hidden="true">
-            <path class="gauge-track" d="M 30 150 A 120 120 0 0 1 270 150" />
-            <path class="gauge-value" id="gaugeValue" d="M 30 150 A 120 120 0 0 1 270 150" />
+          <svg class="gauge" viewBox="0 0 300 165" aria-hidden="true">
+            <path class="band band-low"  pathLength="100" d="M 30 150 A 120 120 0 0 1 270 150" />
+            <path class="band band-mod"  pathLength="100" d="M 30 150 A 120 120 0 0 1 270 150" />
+            <path class="band band-high" pathLength="100" d="M 30 150 A 120 120 0 0 1 270 150" />
+            <path class="gauge-value" id="gaugeValue" pathLength="100" d="M 30 150 A 120 120 0 0 1 270 150" />
             <g class="gauge-needle" id="gaugeNeedle">
-              <line x1="150" y1="150" x2="150" y2="52" />
-              <circle cx="150" cy="150" r="8" />
+              <line x1="150" y1="150" x2="150" y2="62" />
+              <circle cx="150" cy="150" r="7" />
             </g>
           </svg>
-          <div class="gauge-center">
-            <p class="gauge-pct" id="gaugePct">—</p>
-            <p class="gauge-unit">percent</p>
-          </div>
+          <div class="gauge-scale" aria-hidden="true"><span>0</span><span>100</span></div>
         </div>
 
-        <div class="verdict" id="verdict">
-          <p class="verdict-label" id="verdictLabel">Awaiting input</p>
-          <p class="verdict-risk" id="verdictRisk">Fill the fields and run an assessment.</p>
+        <div class="readout">
+          <p class="pct"><span id="gaugePct">—</span><small>%</small></p>
+          <p class="verdict-pill" id="verdictPill">Awaiting input</p>
+          <p class="verdict-text" id="verdictText">Fill in the measurements to see an estimate.</p>
         </div>
 
-        <p class="disclaimer">Screening estimate only — not a medical diagnosis.
-          Consult a qualified clinician for evaluation.</p>
-      </aside>
-    </main>
+        <div class="legend" aria-hidden="true">
+          <span><i class="dot low"></i>Low &lt;35%</span>
+          <span><i class="dot mod"></i>Moderate 35–65%</span>
+          <span><i class="dot high"></i>High &gt;65%</span>
+        </div>
+      </section>
 
-    <footer class="foot">
-      <span>Random Forest &middot; Logistic Regression &middot; Gradient Boosting</span>
-      <span id="footModel">768 training records</span>
-    </footer>
-  </div>
+      <section class="card" aria-labelledby="driversTitle">
+        <h2 id="driversTitle" class="h-sm">What the model weighs most</h2>
+        <p class="muted-sm">Feature importance in the trained model. Highlighted rows are
+          above the dataset median for this patient.</p>
+        <ul class="drivers" id="drivers"></ul>
+      </section>
+
+      <section class="card" aria-labelledby="modelsTitle">
+        <h2 id="modelsTitle" class="h-sm">Models compared</h2>
+        <table class="models" id="models">
+          <thead><tr><th>Model</th><th>Test acc.</th><th>5-fold CV</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="wrap foot">
+    <p><strong>Screening estimate only, not a medical diagnosis.</strong>
+      Consult a qualified clinician for evaluation.</p>
+  </footer>
+
+  <!-- Compact result bar for small screens -->
+  <a class="mini-result" id="miniResult" href="#resultCard" aria-label="Jump to result details">
+    <span class="mini-pct"><span id="miniPct">—</span>%</span>
+    <span class="mini-label" id="miniLabel">Awaiting input</span>
+    <span class="mini-link">View details</span>
+  </a>
 
   <script src="{{ url_for('static', filename='script.js') }}"></script>
 </body>

@@ -1,36 +1,68 @@
 /* ============================================================
    Diabetes Risk Screening — front-end logic
+   Builds the form, keeps number inputs and sliders in sync,
+   and re-runs the prediction (debounced) whenever a value changes.
    ============================================================ */
 
-// Feature config: label, unit, helper text, input constraints, group
+// Feature config: label, unit, helper text, slider range, group, and an
+// optional reference-range classifier that returns [text, level] or null.
 const FEATURES = [
-  { key: "Glucose",       label: "Glucose",        unit: "mg/dL",   help: "Plasma glucose",        min: 0, max: 300, step: 1,     group: "Blood work" },
-  { key: "Insulin",       label: "Insulin",        unit: "mu U/ml", help: "2-hour serum insulin",  min: 0, max: 900, step: 1,     group: "Blood work" },
-  { key: "BloodPressure", label: "Blood pressure", unit: "mm Hg",   help: "Diastolic",             min: 0, max: 200, step: 1,     group: "Blood work" },
+  { key: "Glucose", label: "Glucose", unit: "mg/dL", help: "Plasma glucose, 2 h after oral glucose test",
+    min: 0, max: 250, step: 1, group: "Blood work",
+    status: (v) => v === 0 ? null : v < 140 ? ["Normal", "ok"] : v < 200 ? ["Prediabetes range", "warn"] : ["Diabetes range", "bad"] },
+  { key: "Insulin", label: "Insulin", unit: "µU/mL", help: "2-hour serum insulin",
+    min: 0, max: 900, step: 1, group: "Blood work" },
+  { key: "BloodPressure", label: "Blood pressure", unit: "mm Hg", help: "Diastolic (lower number)",
+    min: 0, max: 140, step: 1, group: "Blood work",
+    status: (v) => v === 0 ? null : v < 80 ? ["Normal", "ok"] : v < 90 ? ["Elevated", "warn"] : ["High", "bad"] },
 
-  { key: "BMI",           label: "BMI",            unit: "kg/m²",   help: "Body mass index",       min: 0, max: 70,  step: 0.1,   group: "Body & profile" },
-  { key: "SkinThickness", label: "Skin thickness", unit: "mm",      help: "Triceps skin fold",     min: 0, max: 100, step: 1,     group: "Body & profile" },
-  { key: "Age",           label: "Age",            unit: "years",   help: "In years",              min: 1, max: 120, step: 1,     group: "Body & profile" },
-  { key: "Pregnancies",   label: "Pregnancies",    unit: "count",   help: "Times pregnant",        min: 0, max: 20,  step: 1,     group: "Body & profile" },
+  { key: "BMI", label: "BMI", unit: "kg/m²", help: "Body mass index",
+    min: 0, max: 70, step: 0.1, group: "Body & profile",
+    status: (v) => v === 0 ? null : v < 18.5 ? ["Underweight", "warn"] : v < 25 ? ["Healthy", "ok"] : v < 30 ? ["Overweight", "warn"] : ["Obese", "bad"] },
+  { key: "SkinThickness", label: "Skin thickness", unit: "mm", help: "Triceps skin fold",
+    min: 0, max: 100, step: 1, group: "Body & profile" },
+  { key: "Age", label: "Age", unit: "years", help: "Age in years",
+    min: 1, max: 100, step: 1, group: "Body & profile" },
+  { key: "Pregnancies", label: "Pregnancies", unit: "count", help: "Number of times pregnant",
+    min: 0, max: 17, step: 1, group: "Body & profile" },
 
-  { key: "DiabetesPedigreeFunction", label: "Pedigree function", unit: "score", help: "Family history likelihood", min: 0, max: 3, step: 0.001, group: "Family history" },
+  { key: "DiabetesPedigreeFunction", label: "Pedigree function", unit: "score", help: "Family-history likelihood score",
+    min: 0, max: 2.5, step: 0.001, group: "Family history" },
 ];
 
 const GROUP_ORDER = ["Blood work", "Body & profile", "Family history"];
 
-// Sensible fallback defaults (dataset medians) if /api/info is unavailable
-const FALLBACK = {
-  Glucose: 117, Insulin: 125, BloodPressure: 72, BMI: 32,
-  SkinThickness: 29, Age: 29, Pregnancies: 3, DiabetesPedigreeFunction: 0.372,
+const SHORT_NAMES = {
+  DiabetesPedigreeFunction: "Pedigree",
+  BloodPressure: "Blood pressure",
+  SkinThickness: "Skin thickness",
 };
 
-// A clearly higher-risk example for the "Load sample" button
-const SAMPLE = {
-  Glucose: 168, Insulin: 190, BloodPressure: 88, BMI: 43.1,
-  SkinThickness: 42, Age: 51, Pregnancies: 8, DiabetesPedigreeFunction: 0.887,
+// Dataset medians, used if /api/info is unavailable
+const FALLBACK_MEDIANS = {
+  Glucose: 117, Insulin: 125, BloodPressure: 72, BMI: 32.3,
+  SkinThickness: 29, Age: 29, Pregnancies: 3, DiabetesPedigreeFunction: 0.3725,
+};
+
+const PRESETS = {
+  healthy: { Glucose: 95, Insulin: 80, BloodPressure: 70, BMI: 23.4,
+             SkinThickness: 20, Age: 26, Pregnancies: 1, DiabetesPedigreeFunction: 0.25 },
+  risk:    { Glucose: 168, Insulin: 190, BloodPressure: 88, BMI: 43.1,
+             SkinThickness: 42, Age: 51, Pregnancies: 8, DiabetesPedigreeFunction: 0.887 },
+};
+
+const RISK_COLORS = {
+  Low:      ["var(--low)",  "var(--low-bg)"],
+  Moderate: ["var(--mod)",  "var(--mod-bg)"],
+  High:     ["var(--high)", "var(--high-bg)"],
 };
 
 const els = {};
+let medians = { ...FALLBACK_MEDIANS };
+let importances = null;
+let debounceTimer = null;
+let requestSeq = 0;
+let shownPct = 0;
 
 document.addEventListener("DOMContentLoaded", () => {
   buildForm();
@@ -40,42 +72,63 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 function cache() {
-  els.error      = document.getElementById("formError");
-  els.gaugeValue = document.getElementById("gaugeValue");
-  els.gaugeNeedle = document.getElementById("gaugeNeedle");
-  els.gaugePct   = document.getElementById("gaugePct");
-  els.verdictLbl = document.getElementById("verdictLabel");
-  els.verdictRisk = document.getElementById("verdictRisk");
-  els.badgeModel = document.getElementById("badgeModel");
-  els.badgeAcc   = document.getElementById("badgeAcc");
-  els.footModel  = document.getElementById("footModel");
+  const id = (x) => document.getElementById(x);
+  Object.assign(els, {
+    error: id("formError"),
+    card: id("resultCard"),
+    gaugeValue: id("gaugeValue"),
+    gaugeNeedle: id("gaugeNeedle"),
+    pct: id("gaugePct"),
+    pill: id("verdictPill"),
+    text: id("verdictText"),
+    badgeModel: id("badgeModel"),
+    badgeAcc: id("badgeAcc"),
+    heroSamples: id("heroSamples"),
+    drivers: id("drivers"),
+    modelsBody: document.querySelector("#models tbody"),
+    mini: id("miniResult"),
+    miniPct: id("miniPct"),
+    miniLabel: id("miniLabel"),
+  });
 }
 
-// ---- Build the grouped form ----
+// ---------- Build the grouped form ----------
+function el(tag, attrs = {}, text) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
 function buildForm() {
   const container = document.getElementById("formGroups");
   GROUP_ORDER.forEach((group) => {
-    const feats = FEATURES.filter((f) => f.group === group);
-    const groupEl = document.createElement("div");
-    groupEl.className = "field-group";
-    groupEl.innerHTML = `<p class="group-title">${group}</p>`;
+    const groupEl = el("div", { class: "field-group" });
+    groupEl.appendChild(el("p", { class: "group-title" }, group));
+    const fieldsEl = el("div", { class: "fields" });
 
-    const fieldsEl = document.createElement("div");
-    fieldsEl.className = "fields";
+    FEATURES.filter((f) => f.group === group).forEach((f) => {
+      const field = el("div", { class: "field" });
 
-    feats.forEach((f) => {
-      const field = document.createElement("div");
-      field.className = "field";
-      field.innerHTML = `
-        <label for="${f.key}">${f.label}
-          <span class="helper">— ${f.help}</span>
-        </label>
-        <div class="input-wrap">
-          <input type="number" id="${f.key}" name="${f.key}"
-                 min="${f.min}" max="${f.max}" step="${f.step}"
-                 inputmode="decimal" placeholder="0" />
-          <span class="unit">${f.unit}</span>
-        </div>`;
+      const label = el("label", { for: f.key });
+      label.appendChild(document.createTextNode(f.label));
+      label.appendChild(el("span", { class: "status", id: `${f.key}-status` }));
+      field.appendChild(label);
+      field.appendChild(el("span", { class: "helper" }, f.help));
+
+      const wrap = el("div", { class: "input-wrap" });
+      wrap.appendChild(el("input", {
+        type: "number", id: f.key, name: f.key, min: f.min, step: f.step,
+        inputmode: "decimal", placeholder: "0", "aria-describedby": `${f.key}-status`,
+      }));
+      wrap.appendChild(el("span", { class: "unit" }, f.unit));
+      field.appendChild(wrap);
+
+      field.appendChild(el("input", {
+        type: "range", id: `${f.key}-range`, min: f.min, max: f.max, step: f.step,
+        "aria-label": `${f.label} slider`, tabindex: "-1",
+      }));
+
       fieldsEl.appendChild(field);
     });
 
@@ -85,67 +138,144 @@ function buildForm() {
 }
 
 function wire() {
-  document.getElementById("assessBtn").addEventListener("click", assess);
-  document.getElementById("sampleBtn").addEventListener("click", () => fill(SAMPLE));
-  document.getElementById("resetBtn").addEventListener("click", resetForm);
-
-  // Enter key on any field triggers assessment
-  document.querySelectorAll(".field input").forEach((inp) => {
-    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") assess(); });
+  FEATURES.forEach((f) => {
+    const num = document.getElementById(f.key);
+    const range = document.getElementById(`${f.key}-range`);
+    num.addEventListener("input", () => { syncRange(f); onChange(); });
+    range.addEventListener("input", () => {
+      num.value = range.value;
+      syncRange(f);
+      onChange();
+    });
   });
+
+  document.querySelectorAll("[data-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => { fill(PRESETS[btn.dataset.preset]); predictNow(); });
+  });
+  document.getElementById("resetBtn").addEventListener("click", () => { fill(medians); predictNow(); });
+}
+
+function syncRange(f) {
+  const num = document.getElementById(f.key);
+  const range = document.getElementById(`${f.key}-range`);
+  const v = parseFloat(num.value);
+  if (!Number.isNaN(v)) range.value = Math.min(f.max, Math.max(f.min, v));
+  const fill = ((range.value - f.min) / (f.max - f.min)) * 100;
+  range.style.setProperty("--fill", `${fill}%`);
+  updateStatus(f, v);
+}
+
+function updateStatus(f, v) {
+  const chip = document.getElementById(`${f.key}-status`);
+  const res = f.status && !Number.isNaN(v) ? f.status(v) : null;
+  chip.textContent = res ? res[0] : "";
+  chip.className = res ? `status ${res[1]}` : "status";
 }
 
 function fill(values) {
-  Object.entries(values).forEach(([k, v]) => {
-    const el = document.getElementById(k);
-    if (el) el.value = v;
+  FEATURES.forEach((f) => {
+    if (values[f.key] === undefined) return;
+    document.getElementById(f.key).value = values[f.key];
+    syncRange(f);
   });
   els.error.textContent = "";
 }
 
-function resetForm() {
-  FEATURES.forEach((f) => { document.getElementById(f.key).value = ""; });
-  els.error.textContent = "";
-  setGauge(null);
-}
-
-// ---- Load model metadata (defaults, badge, model name) ----
+// ---------- Model metadata ----------
 async function loadInfo() {
   try {
     const res = await fetch("/api/info");
     if (!res.ok) throw new Error("info unavailable");
     const meta = await res.json();
 
-    // Prefill defaults from dataset medians
-    fill(meta.feature_medians || FALLBACK);
+    medians = meta.feature_medians || medians;
+    importances = meta.feature_importances || null;
 
     const best = meta.best_model;
     const acc = meta.metrics?.[best]?.accuracy;
     els.badgeModel.textContent = best;
-    els.badgeAcc.textContent = acc ? `${acc}% test accuracy` : "";
-    els.footModel.textContent = `${meta.n_samples ?? 768} training records`;
+    els.badgeAcc.textContent = acc ? `${acc}% acc.` : "";
+    if (meta.n_samples) els.heroSamples.textContent = meta.n_samples;
+
+    renderModels(meta.metrics || {}, best);
   } catch (e) {
-    fill(FALLBACK);
     els.badgeModel.textContent = "Model ready";
-    els.badgeAcc.textContent = "";
   }
+  fill(medians);
+  renderDrivers();
+  predictNow();
 }
 
-// ---- Run prediction ----
-async function assess() {
+function renderModels(metrics, best) {
+  els.modelsBody.replaceChildren();
+  Object.entries(metrics)
+    .sort((a, b) => b[1].accuracy - a[1].accuracy)
+    .forEach(([name, m]) => {
+      const tr = el("tr", name === best ? { class: "best" } : {});
+      tr.appendChild(el("td", {}, name));
+      tr.appendChild(el("td", {}, `${m.accuracy.toFixed(1)}%`));
+      tr.appendChild(el("td", {}, `${m.cv_mean.toFixed(1)} ± ${m.cv_std.toFixed(1)}`));
+      els.modelsBody.appendChild(tr);
+    });
+}
+
+function renderDrivers() {
+  const card = els.drivers.closest(".card");
+  if (!importances) { card.hidden = true; return; }
+
+  const entries = Object.entries(importances).sort((a, b) => b[1] - a[1]);
+  const max = entries[0][1];
+  els.drivers.replaceChildren();
+  entries.forEach(([key, w]) => {
+    const li = el("li", { "data-key": key });
+    li.appendChild(el("span", {}, SHORT_NAMES[key] || key));
+    const bar = el("span", { class: "bar" });
+    const fillBar = el("i");
+    fillBar.style.width = `${(w / max) * 100}%`;
+    bar.appendChild(fillBar);
+    li.appendChild(bar);
+    li.appendChild(el("span", { class: "val" }, `${Math.round(w * 100)}%`));
+    els.drivers.appendChild(li);
+  });
+  highlightDrivers();
+}
+
+function highlightDrivers() {
+  els.drivers.querySelectorAll("li").forEach((li) => {
+    const key = li.dataset.key;
+    const v = parseFloat(document.getElementById(key)?.value);
+    li.classList.toggle("above", !Number.isNaN(v) && v > medians[key]);
+  });
+}
+
+// ---------- Prediction ----------
+function onChange() {
+  highlightDrivers();
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(predict, 250);
+}
+
+function predictNow() {
+  clearTimeout(debounceTimer);
+  highlightDrivers();
+  predict();
+}
+
+async function predict() {
   els.error.textContent = "";
 
   const payload = {};
   for (const f of FEATURES) {
     const raw = document.getElementById(f.key).value.trim();
     if (raw === "") {
-      els.error.textContent = `Enter a value for ${f.label}.`;
-      document.getElementById(f.key).focus();
+      els.error.textContent = `Enter a value for ${f.label} to update the estimate.`;
       return;
     }
     payload[f.key] = raw;
   }
 
+  const seq = ++requestSeq;
+  els.card.classList.add("is-loading");
   try {
     const res = await fetch("/predict", {
       method: "POST",
@@ -153,59 +283,55 @@ async function assess() {
       body: JSON.stringify(payload),
     });
     const data = await res.json();
+    if (seq !== requestSeq) return; // a newer request superseded this one
     if (!res.ok) {
       els.error.textContent = data.error || "Something went wrong.";
       return;
     }
     showResult(data);
   } catch (e) {
-    els.error.textContent = "Could not reach the server. Is app.py running?";
+    if (seq === requestSeq) {
+      els.error.textContent = "Could not reach the server. Is app.py running?";
+    }
+  } finally {
+    if (seq === requestSeq) els.card.classList.remove("is-loading");
   }
 }
 
-// ---- Render result + animate gauge ----
 function showResult(data) {
-  const p = data.probability; // 0–100
-  const color =
-    data.risk === "High" ? "var(--high)" :
-    data.risk === "Moderate" ? "var(--mod)" : "var(--low)";
+  const [color, bg] = RISK_COLORS[data.risk] || ["var(--muted)", "#EEF2F1"];
+  const root = document.documentElement.style;
+  root.setProperty("--signal", color);
+  root.setProperty("--signal-bg", bg);
 
-  document.documentElement.style.setProperty("--gauge-color", color);
-  setGauge(p);
+  const frac = Math.max(0, Math.min(1, data.probability / 100));
+  els.gaugeValue.style.strokeDashoffset = 100 * (1 - frac);
+  els.gaugeNeedle.style.transform = `rotate(${-90 + frac * 180}deg)`;
+  animatePct(data.probability);
 
-  els.verdictLbl.textContent = data.label;
-  els.verdictRisk.textContent =
-    `${data.risk} risk band · predicted by ${data.model}`;
+  els.pill.textContent = `${data.risk} risk`;
+  els.text.textContent = data.prediction === 1
+    ? `${data.model} predicts diabetes is likely.`
+    : `${data.model} predicts diabetes is unlikely.`;
+
+  els.mini.dataset.risk = data.risk;
+  els.miniPct.textContent = data.probability.toFixed(1);
+  els.miniLabel.textContent = `${data.risk} risk`;
 }
 
-// ---- Gauge control ----
-const ARC_LEN = 377; // ~ π * r (r=120)
-
-function setGauge(pct) {
-  if (pct === null) {
-    els.gaugeValue.style.strokeDashoffset = ARC_LEN;
-    els.gaugeNeedle.style.transform = "rotate(-90deg)";
-    els.gaugePct.textContent = "—";
-    document.documentElement.style.setProperty("--gauge-color", "var(--muted)");
-    els.verdictLbl.textContent = "Awaiting input";
-    els.verdictRisk.textContent = "Fill the fields and run an assessment.";
+function animatePct(target) {
+  const from = shownPct;
+  shownPct = target;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    els.pct.textContent = target.toFixed(1);
     return;
   }
-  const frac = Math.max(0, Math.min(1, pct / 100));
-  els.gaugeValue.style.strokeDashoffset = ARC_LEN * (1 - frac);
-  els.gaugeNeedle.style.transform = `rotate(${-90 + frac * 180}deg)`;
-  countUp(pct);
-}
-
-function countUp(target) {
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (reduce) { els.gaugePct.textContent = target.toFixed(1); return; }
   const start = performance.now();
-  const dur = 900;
+  const dur = 700;
   function tick(now) {
     const t = Math.min(1, (now - start) / dur);
     const eased = 1 - Math.pow(1 - t, 3);
-    els.gaugePct.textContent = (target * eased).toFixed(1);
+    els.pct.textContent = (from + (target - from) * eased).toFixed(1);
     if (t < 1) requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
