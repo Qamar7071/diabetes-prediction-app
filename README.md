@@ -13,7 +13,8 @@ This wraps the machine-learning pipeline from the original notebook
 
 ```
 diabetes-prediction-app/
-├── app.py              # Flask server (GUI + prediction API)
+├── app.py              # Flask server (GUI + prediction API + Dataset Lab API)
+├── lab.py              # Dataset Lab: profiling, charts data, training jobs
 ├── train_model.py      # Trains models, saves best one + scaler + metadata
 ├── diabetes.csv        # Dataset (768 records, 8 features + Outcome)
 ├── requirements.txt    # Python dependencies
@@ -23,10 +24,13 @@ diabetes-prediction-app/
 │   ├── scaler.pkl
 │   └── metadata.json
 ├── templates/
-│   └── index.html      # The GUI
+│   └── index.html      # The GUI (Dashboard + Dataset Lab tabs)
 └── static/
     ├── style.css
-    └── script.js
+    ├── script.js       # Dashboard tab
+    ├── lab.js          # Dataset Lab tab
+    └── vendor/
+        └── chart.umd.min.js   # Chart.js 4 (MIT), bundled so charts work offline
 ```
 
 ---
@@ -111,3 +115,35 @@ Response:
 
 This is an educational screening tool built on a public research dataset.
 It is **not** a medical device and must not be used for real diagnosis.
+
+---
+
+## Dataset Lab tab
+
+The second tab trains a model on any CSV you upload (or on the bundled
+`diabetes.csv` with one click):
+
+1. **Load** – upload a CSV (up to 10 MB, 60 columns). The app shows row and
+   column counts, missing values, duplicates, a preview and a column summary,
+   and picks a target column (`Outcome`, `target`, `label`, … or the last column).
+2. **Explore** – target distribution, correlation with the target, a
+   correlation heatmap, and a histogram of every numeric column (split by
+   class when the target has 2–3 classes). ID-like columns are skipped.
+3. **Preprocessing & training** – starts automatically and lists each step
+   with what it changed: drop rows without a target, remove duplicates, drop
+   ID-like / constant / mostly-empty columns, treat impossible zeros as missing
+   (pre-selected for Pima columns), 80/20 split, fill missing values (median or
+   most frequent, learned from training rows), one-hot encode text columns and
+   standardise numeric ones. Three models are then trained with 5-fold
+   cross-validation.
+4. **Results** – the model with the best cross-validation score is kept. The
+   tab shows test metrics, a model comparison, feature importance, and a
+   confusion matrix (classification) or predicted-vs-actual plot (regression).
+5. **Predict** – a form built from the dataset's columns; the prediction
+   updates as you type.
+
+The task is detected automatically: a text target, or a numeric one with at
+most 10 whole-number values, is treated as classification; anything else is
+regression. Uploaded data and trained models are kept in memory only and are
+cleared when the server restarts. Files over 20,000 rows are sampled down
+before training.
