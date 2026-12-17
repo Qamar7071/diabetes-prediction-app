@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Diabetes Risk Screening</title>
+  <title>GlucoScreen · Diabetes Risk Screening</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
@@ -20,6 +20,10 @@
           </span>
           <span>GlucoScreen</span>
         </div>
+        <div class="tabs" role="tablist" aria-label="Sections">
+          <button type="button" role="tab" class="tab" id="tab-dashboard" aria-controls="panel-dashboard" aria-selected="true" data-tab="dashboard">Dashboard</button>
+          <button type="button" role="tab" class="tab" id="tab-lab" aria-controls="panel-lab" aria-selected="false" data-tab="lab" tabindex="-1">Dataset Lab</button>
+        </div>
         <div class="model-badge" id="modelBadge">
           <span class="badge-dot"></span>
           <span id="badgeModel">Loading model…</span>
@@ -27,16 +31,23 @@
         </div>
       </nav>
 
-      <div class="hero-copy">
+      <div class="hero-copy" data-for="dashboard">
         <p class="eyebrow">Clinical screening tool</p>
         <h1>Diabetes risk, <em>in seconds.</em></h1>
         <p class="sub">Enter eight routine measurements. The estimate updates as you type,
           using a model trained on <span id="heroSamples">768</span> records from the
           Pima Indians Diabetes dataset.</p>
       </div>
+      <div class="hero-copy" data-for="lab" hidden>
+        <p class="eyebrow">Dataset Lab</p>
+        <h1>Your data, <em>your model.</em></h1>
+        <p class="sub">Upload a CSV. The lab charts it, shows every cleaning step, trains three
+          models, keeps the best one and lets you predict with it.</p>
+      </div>
     </div>
   </header>
 
+  <div class="tabpanel" id="panel-dashboard" role="tabpanel" aria-labelledby="tab-dashboard">
   <main class="wrap grid">
     <!-- Input form -->
     <section class="card form-card" aria-labelledby="formTitle">
@@ -113,7 +124,171 @@
     <span class="mini-label" id="miniLabel">Awaiting input</span>
     <span class="mini-link">View details</span>
   </a>
+  </div>
 
+  <!-- ============================ Dataset Lab ============================ -->
+  <div class="tabpanel" id="panel-lab" role="tabpanel" aria-labelledby="tab-lab" hidden>
+  <main class="wrap lab">
+
+    <!-- 1. Load -->
+    <section class="card lab-card" id="labLoad" aria-labelledby="labLoadTitle">
+      <div class="step-head">
+        <span class="step-num">1</span>
+        <div>
+          <h2 id="labLoadTitle">Load a dataset</h2>
+          <p class="muted-sm">A CSV file with a header row and one record per row. Up to 10 MB and 60 columns.</p>
+        </div>
+      </div>
+
+      <div class="upload-row">
+        <label class="dropzone" id="dropzone">
+          <input type="file" id="fileInput" accept=".csv,text/csv" class="visually-hidden" />
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+          <strong>Drop a CSV here or <u>browse</u></strong>
+          <span id="dropHint">Nothing loaded yet</span>
+        </label>
+        <div class="or" aria-hidden="true">or</div>
+        <button type="button" class="btn-secondary" id="sampleDataBtn">Use the built-in<br />diabetes dataset</button>
+      </div>
+      <p class="form-error" id="labError" role="alert"></p>
+
+      <div id="datasetInfo" hidden>
+        <div class="tiles" id="tiles"></div>
+
+        <div class="target-row">
+          <label for="targetSelect">Column to predict</label>
+          <select id="targetSelect"></select>
+          <span class="task-badge" id="taskBadge"></span>
+        </div>
+
+        <details class="disclosure">
+          <summary>Data preview <span class="muted-sm" id="previewNote"></span></summary>
+          <div class="table-scroll"><table class="data-table" id="previewTable"></table></div>
+        </details>
+        <details class="disclosure">
+          <summary>Column summary</summary>
+          <div class="table-scroll"><table class="data-table" id="profileTable"></table></div>
+        </details>
+      </div>
+    </section>
+
+    <!-- 2. Explore -->
+    <section class="card lab-card" id="labExplore" aria-labelledby="labExploreTitle" hidden>
+      <div class="step-head">
+        <span class="step-num">2</span>
+        <div>
+          <h2 id="labExploreTitle">Explore the data</h2>
+          <p class="muted-sm">Raw values, before any cleaning. Hover any chart for exact numbers.
+            <span id="exploreNote"></span></p>
+        </div>
+      </div>
+
+      <div class="viz-grid">
+        <figure class="viz">
+          <figcaption id="targetChartTitle">Target distribution</figcaption>
+          <div class="chart-box"><canvas id="targetChart"></canvas></div>
+        </figure>
+        <figure class="viz" id="targetCorrFig">
+          <figcaption>Correlation with the target <span class="muted-sm" id="targetCorrNote"></span></figcaption>
+          <div class="chart-box"><canvas id="targetCorrChart"></canvas></div>
+        </figure>
+      </div>
+
+      <figure class="viz" id="heatmapFig">
+        <figcaption>Correlation between numeric columns
+          <span class="heat-legend" aria-hidden="true"><i class="neg"></i>−1<i class="mid"></i>0<i class="pos"></i>+1</span>
+        </figcaption>
+        <div class="table-scroll"><table class="heatmap" id="heatmap"></table></div>
+      </figure>
+
+      <div class="viz-subhead">
+        <h3 class="h-sm">Distribution of each numeric column</h3>
+        <div class="series-legend" id="histLegend"></div>
+      </div>
+      <div class="small-multiples" id="histGrid"></div>
+
+      <div id="catSection" hidden>
+        <h3 class="h-sm viz-subhead">Categorical columns</h3>
+        <div class="small-multiples" id="catGrid"></div>
+      </div>
+    </section>
+
+    <!-- 3. Preprocess + train -->
+    <section class="card lab-card" id="labTrain" aria-labelledby="labTrainTitle" hidden>
+      <div class="step-head">
+        <span class="step-num">3</span>
+        <div>
+          <h2 id="labTrainTitle">Preprocessing &amp; training</h2>
+          <p class="muted-sm">Training starts automatically. Every cleaning step is listed with what it changed; open a step for details.</p>
+        </div>
+      </div>
+
+      <div class="zero-box" id="zeroBox">
+        <p class="zero-title">Columns where a 0 means “missing”</p>
+        <p class="muted-sm">In medical data a glucose or BMI of 0 is impossible, so it is treated as a missing value and filled in. Suggested columns are pre-selected.</p>
+        <div class="zero-chips" id="zeroChips"></div>
+        <button type="button" class="btn-primary small" id="retrainBtn" hidden>Retrain with these settings</button>
+      </div>
+
+      <div class="progress" aria-hidden="true"><i id="progressBar"></i></div>
+      <p class="progress-text" id="progressText" aria-live="polite"></p>
+      <ol class="pipeline" id="pipeline"></ol>
+    </section>
+
+    <!-- 4. Results -->
+    <section class="card lab-card" id="labResults" aria-labelledby="labResultsTitle" hidden>
+      <div class="step-head">
+        <span class="step-num">4</span>
+        <div>
+          <h2 id="labResultsTitle">Model results</h2>
+          <p class="muted-sm" id="resultsNote"></p>
+        </div>
+      </div>
+      <div class="tiles" id="resultTiles"></div>
+      <div class="viz-grid">
+        <figure class="viz">
+          <figcaption id="modelChartTitle">Models compared</figcaption>
+          <div class="chart-box"><canvas id="modelChart"></canvas></div>
+        </figure>
+        <figure class="viz">
+          <figcaption>What the best model relies on</figcaption>
+          <div class="chart-box"><canvas id="importanceChart"></canvas></div>
+        </figure>
+      </div>
+      <figure class="viz" id="confusionFig" hidden>
+        <figcaption>Confusion matrix on the test rows <span class="muted-sm">(rows: actual, columns: predicted)</span></figcaption>
+        <div class="table-scroll"><table class="confusion" id="confusion"></table></div>
+      </figure>
+      <figure class="viz" id="scatterFig" hidden>
+        <figcaption>Predicted vs actual on the test rows <span class="muted-sm">(points on the line are perfect predictions)</span></figcaption>
+        <div class="chart-box tall"><canvas id="scatterChart"></canvas></div>
+      </figure>
+    </section>
+
+    <!-- 5. Predict -->
+    <section class="card lab-card" id="labPredict" aria-labelledby="labPredictTitle" hidden>
+      <div class="step-head">
+        <span class="step-num">5</span>
+        <div>
+          <h2 id="labPredictTitle">Predict with your model</h2>
+          <p class="muted-sm">Fields start at each column’s median or most common value. The prediction updates as you type.</p>
+        </div>
+      </div>
+      <div class="predict-grid">
+        <div class="lab-fields" id="labFields"></div>
+        <div class="lab-result" id="labResult" aria-live="polite"></div>
+      </div>
+      <p class="form-error" id="predictError" role="alert"></p>
+    </section>
+  </main>
+  <footer class="wrap foot">
+    <p><strong>Uploaded data and trained models stay in this server’s memory only.</strong>
+      They are cleared when the server restarts.</p>
+  </footer>
+  </div>
+
+  <script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
   <script src="{{ url_for('static', filename='script.js') }}"></script>
+  <script src="{{ url_for('static', filename='lab.js') }}"></script>
 </body>
 </html>
