@@ -8,29 +8,28 @@
 // optional reference-range classifier that returns [text, level] or null.
 const FEATURES = [
   { key: "Glucose", label: "Glucose", unit: "mg/dL", help: "Plasma glucose, 2 h after oral glucose test",
-    min: 0, max: 250, step: 1, group: "Blood work",
+    min: 0, max: 250, step: 1, group: "Clinical readings",
     status: (v) => v === 0 ? null : v < 140 ? ["Normal", "ok"] : v < 200 ? ["Prediabetes range", "warn"] : ["Diabetes range", "bad"] },
   { key: "Insulin", label: "Insulin", unit: "µU/mL", help: "2-hour serum insulin",
-    min: 0, max: 900, step: 1, group: "Blood work" },
+    min: 0, max: 900, step: 1, group: "Clinical readings" },
   { key: "BloodPressure", label: "Blood pressure", unit: "mm Hg", help: "Diastolic (lower number)",
-    min: 0, max: 140, step: 1, group: "Blood work",
+    min: 0, max: 140, step: 1, group: "Clinical readings",
     status: (v) => v === 0 ? null : v < 80 ? ["Normal", "ok"] : v < 90 ? ["Elevated", "warn"] : ["High", "bad"] },
-
   { key: "BMI", label: "BMI", unit: "kg/m²", help: "Body mass index",
-    min: 0, max: 70, step: 0.1, group: "Body & profile",
+    min: 0, max: 70, step: 0.1, group: "Clinical readings",
     status: (v) => v === 0 ? null : v < 18.5 ? ["Underweight", "warn"] : v < 25 ? ["Healthy", "ok"] : v < 30 ? ["Overweight", "warn"] : ["Obese", "bad"] },
-  { key: "SkinThickness", label: "Skin thickness", unit: "mm", help: "Triceps skin fold",
-    min: 0, max: 100, step: 1, group: "Body & profile" },
-  { key: "Age", label: "Age", unit: "years", help: "Age in years",
-    min: 1, max: 100, step: 1, group: "Body & profile" },
-  { key: "Pregnancies", label: "Pregnancies", unit: "count", help: "Number of times pregnant",
-    min: 0, max: 17, step: 1, group: "Body & profile" },
 
+  { key: "SkinThickness", label: "Skin thickness", unit: "mm", help: "Triceps skin fold",
+    min: 0, max: 100, step: 1, group: "Body & history" },
+  { key: "Age", label: "Age", unit: "years", help: "Age in years",
+    min: 1, max: 100, step: 1, group: "Body & history" },
+  { key: "Pregnancies", label: "Pregnancies", unit: "count", help: "Number of times pregnant",
+    min: 0, max: 17, step: 1, group: "Body & history" },
   { key: "DiabetesPedigreeFunction", label: "Pedigree function", unit: "score", help: "Family-history likelihood score",
-    min: 0, max: 2.5, step: 0.001, group: "Family history" },
+    min: 0, max: 2.5, step: 0.001, group: "Body & history" },
 ];
 
-const GROUP_ORDER = ["Blood work", "Body & profile", "Family history"];
+const GROUP_ORDER = ["Clinical readings", "Body & history"];
 
 const SHORT_NAMES = {
   DiabetesPedigreeFunction: "Pedigree",
@@ -52,9 +51,9 @@ const PRESETS = {
 };
 
 const RISK_COLORS = {
-  Low:      ["var(--low)",  "var(--low-bg)"],
-  Moderate: ["var(--mod)",  "var(--mod-bg)"],
-  High:     ["var(--high)", "var(--high-bg)"],
+  Low:      ["var(--low)",  "var(--low-bg)",  "var(--low-ink)"],
+  Moderate: ["var(--mod)",  "var(--mod-bg)",  "var(--mod-ink)"],
+  High:     ["var(--high)", "var(--high-bg)", "var(--high-ink)"],
 };
 
 const els = {};
@@ -299,10 +298,11 @@ async function predict() {
 }
 
 function showResult(data) {
-  const [color, bg] = RISK_COLORS[data.risk] || ["var(--muted)", "#EEF2F1"];
+  const [color, bg, ink] = RISK_COLORS[data.risk] || ["var(--muted)", "#EEF2F1", "var(--muted)"];
   const root = document.documentElement.style;
   root.setProperty("--signal", color);
   root.setProperty("--signal-bg", bg);
+  root.setProperty("--signal-ink", ink);
 
   const frac = Math.max(0, Math.min(1, data.probability / 100));
   els.gaugeValue.style.strokeDashoffset = 100 * (1 - frac);

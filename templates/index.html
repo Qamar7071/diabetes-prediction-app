@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GlucoScreen · Diabetes Risk Screening</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230C6B60'/%3E%3Cpath d='M12 4.5c-2.8 3.6-5 6.4-5 9a5 5 0 0 0 10 0c0-2.6-2.2-5.4-5-9z' fill='%23fff'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
@@ -31,18 +32,20 @@
         </div>
       </nav>
 
-      <div class="hero-copy" data-for="dashboard">
-        <p class="eyebrow">Clinical screening tool</p>
-        <h1>Diabetes risk, <em>in seconds.</em></h1>
-        <p class="sub">Enter eight routine measurements. The estimate updates as you type,
-          using a model trained on <span id="heroSamples">768</span> records from the
-          Pima Indians Diabetes dataset.</p>
-      </div>
-      <div class="hero-copy" data-for="lab" hidden>
-        <p class="eyebrow">Dataset Lab</p>
-        <h1>Your data, <em>your model.</em></h1>
-        <p class="sub">Upload a CSV. The lab charts it, shows every cleaning step, trains three
-          models, keeps the best one and lets you predict with it.</p>
+      <div class="hero-layout">
+        <div class="hero-copy" data-for="dashboard">
+          <p class="eyebrow">Clinical screening tool</p>
+          <h1>Diabetes risk, <em>in seconds.</em></h1>
+          <p class="sub">Enter eight routine measurements. The estimate updates as you type,
+            using a model trained on <span id="heroSamples">768</span> records from the
+            Pima Indians Diabetes dataset.</p>
+        </div>
+        <div class="hero-copy" data-for="lab" hidden>
+          <p class="eyebrow">Dataset Lab</p>
+          <h1>Your data, <em>your model.</em></h1>
+          <p class="sub">Upload a CSV. The lab charts it, shows every cleaning step, trains three
+            models, keeps the best one and lets you predict with it.</p>
+        </div>
       </div>
     </div>
   </header>
@@ -102,15 +105,16 @@
           above the dataset median for this patient.</p>
         <ul class="drivers" id="drivers"></ul>
       </section>
-
-      <section class="card" aria-labelledby="modelsTitle">
-        <h2 id="modelsTitle" class="h-sm">Models compared</h2>
-        <table class="models" id="models">
-          <thead><tr><th>Model</th><th>Test acc.</th><th>5-fold CV</th></tr></thead>
-          <tbody></tbody>
-        </table>
-      </section>
     </aside>
+
+    <!-- Sits under the form on desktop, last on small screens -->
+    <section class="card models-card" aria-labelledby="modelsTitle">
+      <h2 id="modelsTitle" class="h-sm">Models compared</h2>
+      <table class="models" id="models">
+        <thead><tr><th>Model</th><th>Test acc.</th><th>5-fold CV</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
   </main>
 
   <footer class="wrap foot">
